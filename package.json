@@ -1,0 +1,21 @@
+{
+  "name": "orbitrupiah",
+  "version": "0.2.0",
+  "description": "OrbitRupiah \u2014 transparent IDR corridor quotes and receipts on Stellar testnet",
+  "scripts": {
+    "start": "NODE_USE_ENV_PROXY=1 node server.mjs",
+    "demo": "NODE_USE_ENV_PROXY=1 node scripts/demo-tx.mjs",
+    "test": "NODE_USE_ENV_PROXY=1 node test.mjs",
+    "mcp": "NODE_USE_ENV_PROXY=1 node mcp-server.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}

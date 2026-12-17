@@ -1,0 +1,36 @@
+{
+  "network": "testnet",
+  "sender": "GCAW767E4VNFK5EK5REOWBUAO7D4ZMFLVXQLKBN7PZS6LA2ATYMFUA7E",
+  "receiver": "GCBXKQ4LWO46AODB5M5TAXKFQQHI4PSIKAPPBU6IS7N4M7SNVMXVDA2C",
+  "txs": {
+    "path_payment": "b55696e00184cbd0659a87783d61dfd01557c9a5d0a8156349ed9295a27e9e22",
+    "memo_payment": "4426eb29815112e8d937906410938eca42ad6c95e06de7dd89174db1c73a4e13",
+    "trustline_sender": "00e8f5b4179b11ea8b225602fa60a2f41d4e6a075e0ce903e5fbe9b46cf4f074",
+    "trustline_receiver": "8582dae7550d90dd3b3284f346967053dc36e2a5c93511f09e58954166447d60"
+  },
+  "quote": {
+    "send_xlm": "50",
+    "receive_usdc": "117.5041586",
+    "at": "2026-12-15T07:58:35.451Z"
+  },
+  "sender_balances": [
+    {
+      "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+      "balance": "0.0000000"
+    },
+    {
+      "asset": "XLM",
+      "balance": "19948.9999700"
+    }
+  ],
+  "receiver_balances": [
+    {
+      "asset": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+      "balance": "117.5041586"
+    },
+    {
+      "asset": "XLM",
+      "balance": "20000.9999900"
+    }
+  ]
+}

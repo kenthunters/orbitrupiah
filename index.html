@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OrbitRupiah — see exactly what your rupiah becomes on Stellar</title>
+<style>
+  :root{--bg:#0b0e1a;--card:#141a2e;--line:#26304f;--txt:#eef1ff;--mut:#9aa6c7;--acc:#8b7cff;--ok:#3ddc97;--warn:#ffb454}
+  *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  .wrap{max-width:960px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:34px;margin:6px 0 4px}h1 span{color:var(--acc)}
+  .sub{color:var(--mut);margin:0 0 22px;line-height:1.5}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h2{font-size:17px;margin:0 0 12px}
+  label{font-size:13px;color:var(--mut);display:block;margin:10px 0 4px}
+  input{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:#0d1224;color:var(--txt);font-size:15px}
+  button{margin-top:14px;width:100%;padding:11px;border:0;border-radius:9px;background:var(--acc);color:#fff;font-weight:600;font-size:15px;cursor:pointer}
+  button:disabled{opacity:.55;cursor:wait}
+  .out{margin-top:14px;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+  .row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed var(--line);padding:5px 0}
+  .row>span{flex:0 0 42%}.row b{text-align:right;flex:1;min-width:0}.mut{color:var(--mut)}.ok{color:var(--ok)}.warn{color:var(--warn)}
+  a{color:var(--acc)}code{font-size:12px;background:#0d1224;padding:2px 6px;border-radius:6px}
+  .pill{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--mut);margin-right:6px}
+  footer{color:var(--mut);font-size:13px;margin-top:26px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div><span class="pill">Stellar testnet proof · mainnet rate read-only</span><span class="pill">IDR corridor</span><span class="pill">agent-ready quote API</span></div>
+  <h1>Orbit<span>Rupiah</span></h1>
+  <p class="sub">Indonesians send and receive money across borders every day, but the exchange rate they get is a black box.
+  OrbitRupiah shows the full math before anyone sends: live rupiah reference rates, a real Stellar path-payment quote from Horizon,
+  the network fee, and a sanity check that flags when an on-chain quote drifts from the market. Every number below is fetched live — nothing is mocked.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>1 · Quote: rupiah → USDC on Stellar</h2>
+      <label>Amount in Indonesian rupiah (IDR)</label>
+      <input id="idr" type="number" value="500000" min="1000" step="1000">
+      <button id="quoteBtn">Get live quote</button>
+      <div class="out" id="quoteOut"><span class="mut">Reference rates: CoinGecko. Path quote: Horizon testnet strict-send paths (XLM → USDC).</span></div>
+    </section>
+
+    <section class="card">
+      <h2>2 · Check any Stellar account</h2>
+      <label>Account ID (G…)</label>
+      <input id="acct" value="GCBXKQ4LWO46AODB5M5TAXKFQQHI4PSIKAPPBU6IS7N4M7SNVMXVDA2C">
+      <button id="acctBtn">Load balances from Horizon</button>
+      <div class="out" id="acctOut"><span class="mut">Prefilled with our demo receiver — it holds the USDC from the real testnet path payment below.</span></div>
+    </section>
+
+    <section class="card">
+      <h2>3 · Verify a receipt</h2>
+      <label>Transaction hash</label>
+      <input id="txh" value="b55696e00184cbd0659a87783d61dfd01557c9a5d0a8156349ed9295a27e9e22">
+      <button id="txBtn">Verify on Horizon</button>
+      <div class="out" id="txOut"><span class="mut">Prefilled with our demo path payment: 50 XLM → USDC, settled on testnet.</span></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Proof it runs — demo receipts (testnet)</h2>
+    <div class="out" id="receipts">Loading receipts.json…</div>
+  </section>
+
+  <footer>
+    Built for Stellar Hacks: Full Orbit. Execution proof is testnet; the mainnet quote is read-only — no real funds move from this page.
+    The quote API for agents: <code>GET /api/quote?idr=500000</code> returns the same math as JSON, so an AI agent can price an IDR corridor before paying.
+    Honest limits: the IDR leg uses a public reference rate (no IDR anchor integration yet), and testnet liquidity can price far from mainnet — which is exactly why the sanity flag exists.
+  </footer>
+</div>
+
+<script>
+const HORIZON = "https://horizon-testnet.stellar.org";
+const HORIZON_MAINNET = "https://horizon.stellar.org";
+const USDC_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+const USDC_ISSUER_MAINNET = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
+const RECEIVER = "GCBXKQ4LWO46AODB5M5TAXKFQQHI4PSIKAPPBU6IS7N4M7SNVMXVDA2C";
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (n, d=2) => Number(n).toLocaleString("en-US", {minimumFractionDigits:d, maximumFractionDigits:d});
+const $ = (id) => document.getElementById(id);
+
+
+function renderQuote(q) {
+  const sane = q.sanity === "within_tolerance";
+  const m = q.mainnet;
+  const payAmount = (m ? m.path_quote_usdc : q.market_reference_usdc).toFixed(7);
+  const sep7 = "web+stellar:pay?destination=" + RECEIVER + "&amount=" + payAmount +
+    "&asset_code=USDC&asset_issuer=" + USDC_ISSUER_MAINNET +
+    "&memo=" + encodeURIComponent("OrbitRupiah Rp" + q.input_idr);
+  $("quoteOut").innerHTML = `
+  <div class="row"><span>You send</span><b>Rp ${fmt(q.input_idr,0)}</b></div>
+  <div class="row"><span>Reference rate</span><b>1 XLM = Rp ${fmt(q.reference.xlm_idr)} · 1 USDC = Rp ${fmt(q.reference.usdc_idr,0)}</b></div>
+  <div class="row"><span>Converted leg</span><b>${fmt(q.converted_xlm,4)} XLM</b></div>
+  <div class="row"><span>Mainnet path quote (read-only)</span><b>${m ? fmt(m.path_quote_usdc,4) + " USDC · " + (m.deviation_pct>=0?"+":"") + fmt(m.deviation_pct,2) + "% vs market" : "unavailable"}</b></div>
+  <div class="row"><span>Testnet path quote (proof)</span><b>${fmt(q.path_quote_usdc,4)} USDC</b></div>
+  <div class="row"><span>DEX order-book implied</span><b>${q.order_book ? fmt(q.order_book.implied_usdc,4) + " USDC @ " + fmt(q.order_book.best_bid_usdc_per_xlm,4) + " USDC/XLM" : "no bids"}</b></div>
+  <div class="row"><span>Market-reference value</span><b>${fmt(q.market_reference_usdc,4)} USDC</b></div>
+  <div class="row"><span>Quote sanity</span><b class="${sane ? "ok" : "warn"}">testnet ${q.deviation_pct >= 0 ? "+" : ""}${fmt(q.deviation_pct,1)}% vs market ${sane ? "· within tolerance" : "· ⚠ testnet liquidity drift — mainnet rate above is the real one"}</b></div>
+  <div class="row"><span>Network fee</span><b>0.00001 XLM (≈ Rp ${fmt(0.00001 * q.reference.xlm_idr, 4)})</b></div>
+  <div class="row"><span>Pay this quote (SEP-7)</span><b><a href="${sep7}">open in wallet ↗</a></b></div>
+  <div class="mut" style="margin-top:6px">SEP-7 link pays ${payAmount} USDC on mainnet to the demo receiver — review in your own wallet before signing. Nothing is sent from this page.</div>`;
+}
+
+async function quote() {
+  const btn = $("quoteBtn"); btn.disabled = true; btn.textContent = "Quoting live…";
+  try {
+    const idr = Number($("idr").value);
+    try {
+      const q = await (await fetch(`/api/quote?idr=${idr}`)).json();
+      if (q.error) throw new Error(q.error);
+      renderQuote(q);
+      return;
+    } catch (_) { /* static hosting: fall through to direct Horizon/CoinGecko */ }
+    const cgRes = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=stellar,usd-coin&vs_currencies=idr");
+    if (!cgRes.ok) throw new Error("CoinGecko reference rates unavailable (HTTP " + cgRes.status + ") — retry in a minute");
+    const cg = await cgRes.json();
+    const xlmIdr = cg.stellar?.idr, usdcIdr = cg["usd-coin"]?.idr;
+    if (!xlmIdr || !usdcIdr) throw new Error("CoinGecko reference rates unavailable — retry in a minute");
+    const xlm = idr / xlmIdr;
+    const marketUsdc = idr / usdcIdr;
+    const pathOf = async (horizon, issuer) => {
+      const j = await (await fetch(`${horizon}/paths/strict-send?source_asset_type=native&source_amount=${xlm.toFixed(7)}&destination_assets=USDC:${issuer}`)).json();
+      return j._embedded?.records?.[0] || null;
+    };
+    const best = await pathOf(HORIZON, USDC_ISSUER);
+    if (!best) throw new Error("No XLM→USDC path on testnet right now");
+    const book = await (await fetch(`${HORIZON}/order_book?selling_asset_type=native&buying_asset_type=credit_alphanum4&buying_asset_code=USDC&buying_asset_issuer=${USDC_ISSUER}&limit=1`)).json();
+    const bestBid = book.bids?.[0] ? Number(book.bids[0].price) : null;
+    const receive = Number(best.destination_amount);
+    const deviation = ((receive - marketUsdc) / marketUsdc) * 100;
+    let mainnet = null;
+    try {
+      const mb = await pathOf(HORIZON_MAINNET, USDC_ISSUER_MAINNET);
+      if (mb) { const mr = Number(mb.destination_amount); const md = ((mr - marketUsdc) / marketUsdc) * 100;
+        mainnet = { path_quote_usdc: mr, deviation_pct: md, sanity: Math.abs(md) <= 5 ? "within_tolerance" : "drift_warning" }; }
+    } catch (_) {}
+    renderQuote({ input_idr: idr, reference: { xlm_idr: xlmIdr, usdc_idr: usdcIdr },
+      converted_xlm: xlm, path_quote_usdc: receive,
+      order_book: bestBid ? { best_bid_usdc_per_xlm: bestBid, implied_usdc: xlm * bestBid } : null,
+      market_reference_usdc: marketUsdc, deviation_pct: deviation,
+      sanity: Math.abs(deviation) <= 5 ? "within_tolerance" : "drift_warning_testnet_liquidity",
+      mainnet });
+  } catch (e) {
+    $("quoteOut").innerHTML = `<span class="warn">${e.message}</span>`;
+  } finally { btn.disabled = false; btn.textContent = "Get live quote"; }
+}
+
+async function account() {
+  const btn = $("acctBtn"); btn.disabled = true;
+  try {
+    const id = $("acct").value.trim();
+    let res = await fetch(`/api/account?id=${id}`).catch(() => null);
+    if (!res || !res.ok) res = await fetch(`${HORIZON}/accounts/${id}`);
+    if (!res.ok) throw new Error(res.status === 404 ? "Account not found on testnet (unfunded)" : `Horizon ${res.status}`);
+    const a = await res.json();
+    $("acctOut").innerHTML =
+      a.balances.map(b => `<div class="row"><span>${esc(b.asset_type === "native" ? "XLM" : b.asset_code)}</span><b>${fmt(b.balance, 4)}</b></div>`).join("") +
+      `<div class="row"><span>Sequence</span><b>${a.sequence}</b></div>
+       <div class="row"><span>Explorer</span><b><a href="https://stellar.expert/explorer/testnet/account/${id}" target="_blank" rel="noopener">stellar.expert ↗</a></b></div>`;
+  } catch (e) { $("acctOut").innerHTML = `<span class="warn">${e.message}</span>`; }
+  finally { btn.disabled = false; }
+}
+
+async function verifyTx() {
+  const btn = $("txBtn"); btn.disabled = true;
+  try {
+    const hash = $("txh").value.trim();
+    let tx, ops;
+    const local = await fetch(`/api/tx?id=${hash}`).catch(() => null);
+    if (local && local.ok) { const j = await local.json(); tx = j.tx; ops = j.operations; }
+    else {
+      const res = await fetch(`${HORIZON}/transactions/${hash}`);
+      if (!res.ok) throw new Error(`Horizon ${res.status} — hash not found on testnet`);
+      tx = await res.json();
+      ops = await (await fetch(`${HORIZON}/transactions/${hash}/operations`)).json();
+    }
+    const opText = ops._embedded.records.map(o =>
+      o.type === "path_payment_strict_send"
+        ? `path payment: ${fmt(o.source_amount,4)} ${o.source_asset_type === "native" ? "XLM" : esc(o.source_asset_code)} → ${fmt(o.amount,4)} ${esc(o.asset_code)}`
+        : o.type === "payment"
+          ? `payment: ${fmt(o.amount,4)} ${o.asset_type === "native" ? "XLM" : esc(o.asset_code)}`
+          : o.type.replaceAll("_", " ")).join("<br>");
+    $("txOut").innerHTML = `
+      <div class="row"><span>Status</span><b class="${tx.successful ? "ok" : "warn"}">${tx.successful ? "successful ✓" : "failed"}</b></div>
+      <div class="row"><span>Ledger</span><b>${tx.ledger}</b></div>
+      <div class="row"><span>Fee paid</span><b>${fmt(tx.fee_charged / 1e7, 7)} XLM</b></div>
+      <div class="row"><span>Memo</span><b>${esc(tx.memo || "—")}</b></div>
+      <div class="row"><span>Operations</span><b>${opText}</b></div>
+      <div class="row"><span>Explorer</span><b><a href="https://stellar.expert/explorer/testnet/tx/${hash}" target="_blank" rel="noopener">stellar.expert ↗</a></b></div>`;
+  } catch (e) { $("txOut").innerHTML = `<span class="warn">${e.message}</span>`; }
+  finally { btn.disabled = false; }
+}
+
+$("quoteBtn").onclick = quote;
+$("acctBtn").onclick = account;
+$("txBtn").onclick = verifyTx;
+
+fetch("receipts.json").then(r => r.json()).then(r => {
+  const link = (h) => `<a href="https://stellar.expert/explorer/testnet/tx/${h}" target="_blank" rel="noopener">${h.slice(0,12)}…</a>`;
+  $("receipts").innerHTML = `
+    <div class="row"><span>Sender</span><b>${r.sender}</b></div>
+    <div class="row"><span>Receiver</span><b>${r.receiver}</b></div>
+    <div class="row"><span>Demo quote</span><b>${r.quote.send_xlm} XLM → ${fmt(r.quote.receive_usdc,4)} USDC</b></div>` +
+    Object.entries(r.txs).map(([k,h]) => `<div class="row"><span>${k.replaceAll("_"," ")}</span><b>${link(h)}</b></div>`).join("");
+}).catch(() => { $("receipts").textContent = "Run: npm run demo  (creates receipts.json)"; });
+
+quote(); account(); verifyTx();
+</script>
+</body>
+</html>
